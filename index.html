@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard Climat Bénin</title>
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0f4f7;
+            margin:0;
+            padding:0;
+        }
+        header {
+            background: #0077b6;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        header h1::after {
+            content:" - Conçu et réalisé par Hortice ADOGNIBO";
+            display:block;
+            font-size:14px;
+            font-weight:normal;
+            margin-top:5px;
+        }
+        footer {
+            background: #023e8a;
+            color: white;
+            padding: 10px;
+            text-align: center;
+        }
+        form {
+            text-align: center;
+            margin: 20px;
+        }
+        select, input[type="submit"] {
+            padding: 5px;
+            margin: 0 10px;
+        }
+        input[type="submit"] {
+            background: #0077b6;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        input[type="submit"]:hover {
+            background: #023e8a;
+        }
+        table {
+            width: 95%;
+            margin: 20px auto;
+            border-collapse: collapse;
+            background: white;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background: #023e8a;
+            color: white;
+        }
+        #cards {
+            display:flex;
+            flex-wrap:wrap;
+            justify-content:center;
+            margin:20px auto;
+            max-width:1200px;
+        }
+        .card {
+            width:120px;
+            height:100px;
+            margin:5px;
+            border-radius:8px;
+            color:white;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-weight:bold;
+            cursor:pointer;
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            transform:scale(1.1);
+        }
+        .chart-container {
+            width:95%;
+            max-width:1200px;
+            margin:20px auto;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Dashboard Climat Bénin</h1>
+    </header>
+    
+    <form id="filterForm">
+        <label>Département:</label>
+        <select name="departement" id="departement">
+            <option value="Tout">Tout</option>
+            <!-- Options will be filled by JavaScript -->
+        </select>
+        
+        <label>Commune:</label>
+        <select name="commune" id="commune">
+            <option value="Tout">Tout</option>
+            <!-- Options will be filled by JavaScript -->
+        </select>
+        
+        <input type="submit" value="Filtrer">
+    </form>
+    
+    <table id="climatTable">
+        <thead>
+            <tr>
+                <th>Département</th>
+                <th>Commune</th>
+                <th>Pluviométrie (mm/an)</th>
+                <th>Evaporation (mm/an)</th>
+                <th>Transpiration (mm/an)</th>
+                <th>Ensoleillement (h/an)</th>
+                <th>Température Moyenne (°C)</th>
+                <th>Période</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Data will be filled by JavaScript -->
+        </tbody>
+    </table>
+    
+    <div id="cards"></div>
+    
+    <div class="chart-container">
+        <canvas id="globalChart"></canvas>
+    </div>
+    
+    <div class="chart-container">
+        <canvas id="deptChart"></canvas>
+    </div>
+    
+    <div class="chart-container">
+        <canvas id="extremesChart"></canvas>
+    </div>
+    
+    <section id="daily-rainfall">
+        <h2>Pluviométrie Journalière</h2>
+        <div style="text-align:center; margin-bottom:20px;">
+            <label for="commune-rainfall">Choisir la commune : </label>
+            <select id="commune-rainfall">
+                <!-- Options will be filled by JavaScript -->
+            </select>
+            
+            <label for="month">Mois : </label>
+            <input type="month" id="month" value="2025-08">
+            
+            <button onclick="loadRainfall()">Afficher</button>
+        </div>
+        
+        <div style="overflow-x:auto;">
+            <table id="rainfall-table" border="1" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse;">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Pluie (mm)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Les données journalières seront insérées ici -->
+                </tbody>
+            </table>
+        </div>
+    </section>
+    
+    <footer>
+        Dashboard Climat Bénin - Conçu et réalisé par Hortice ADOGNIBO
+    </footer>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        // Données des communes
+        const communes_data = [
+            // ALIBORI
+            ["ALIBORI", "Banikoara", "950-1150", "1250-1350", "680-780", "2200-2400", "28.0-29.0", "1990-2024"],
+            ["ALIBORI", "Gogounou", "900-1100", "1250-1350", "670-770", "2200-2350", "28.0-29.0", "1990-2024"],
+            ["ALIBORI", "Kandi", "900-1100", "1250-1350", "660-760", "2200-2400", "28.0-29.5", "1990-2024"],
+            ["ALIBORI", "Karimama", "850-1050", "1250-1350", "650-750", "2200-2400", "28.0-29.5", "1990-2024"],
+            ["ALIBORI", "Malanville", "850-1050", "1250-1350", "650-750", "2200-2400", "28.0-29.5", "1990-2024"],
+            ["ALIBORI", "Ségbana", "900-1100", "1250-1350", "660-760", "2200-2400", "28.0-29.0", "1990-2024"],
+            // ATACORA
+            ["ATACORA", "Boukoumbé", "900-1100", "1200-1300", "650-750", "2100-2300", "26.0-27.5", "1990-2024"],
+            ["ATACORA", "Cobly", "900-1100", "1200-1300", "650-750", "2100-2300", "26.0-27.5", "1990-2024"],
+            ["ATACORA", "Kérou", "950-1150", "1250-1350", "670-770", "2150-2350", "27.0-28.0", "1990-2024"],
+            ["ATACORA", "Kouandé", "950-1150", "1250-1350", "670-770", "2150-2350", "27.0-28.0", "1990-2024"],
+            ["ATACORA", "Matéri", "900-1100", "1200-1300", "650-750", "2100-2300", "26.5-27.5", "1990-2024"],
+            ["ATACORA", "Natitingou", "900-1100", "1200-1300", "650-750", "2100-2300", "26.0-27.5", "1990-2024"],
+            ["ATACORA", "Pehunco", "950-1150", "1250-1350", "670-770", "2150-2350", "27.0-28.0", "1990-2024"],
+            ["ATACORA", "Tanguiéta", "900-1100", "1200-1300", "650-750", "2100-2300", "26.5-27.5", "1990-2024"],
+            ["ATACORA", "Toucountouna", "900-1100", "1200-1300", "650-750", "2100-2300", "26.5-27.5", "1990-2024"],
+            // ATLANTIQUE
+            ["ATLANTIQUE", "Abomey-Calavi", "1150-1350", "1450-1550", "780-880", "2350-2550", "27.0-28.0", "1990-2024"],
+            ["ATLANTIQUE", "Allada", "1150-1350", "1450-1550", "780-880", "2350-2550", "27.0-28.0", "1990-2024"],
+            ["ATLANTIQUE", "Kpomassè", "1200-1400", "1500-1600", "800-900", "2400-2600", "27.0-28.5", "1990-2024"],
+            ["ATLANTIQUE", "Ouidah", "1250-1450", "1500-1600", "810-910", "2400-2600", "27.0-28.0", "1990-2024"],
+            ["ATLANTIQUE", "Sô-Ava", "1200-1400", "1500-1600", "800-900", "2400-2600", "27.0-28.0", "1990-2024"],
+            ["ATLANTIQUE", "Toffo", "1150-1350", "1450-1550", "780-880", "2350-2550", "27.0-28.0", "1990-2024"],
+            ["ATLANTIQUE", "Tori-Bossito", "1150-1350", "1450-1550", "780-880", "2350-2550", "27.0-28.0", "1990-2024"],
+            // BORGOU
+            ["BORGOU", "Bembèrèkè", "1213-1513", "1456-1500", "667-856", "2128-2642", "27.2-28.8", "1990-2024"],
+            ["BORGOU", "Nikki", "1092-1366", "1433-1379", "795-825", "2420-2367", "26.2-30.8", "1990-2024"],
+            ["BORGOU", "Parakou", "976-1494", "1222-1544", "707-778", "2274-2553", "28.1-28.6", "1990-2024"],
+            ["BORGOU", "Pèrèrè", "961-1541", "1507-1583", "858-762", "2105-2490", "27.5-30.9", "1990-2024"],
+            ["BORGOU", "Sinendé", "958-1529", "1260-1433", "900-921", "2184-2597", "28.1-29.1", "1990-2024"],
+            ["BORGOU", "Tchaourou", "1184-1505", "1226-1376", "812-807", "2537-2435", "26.4-29.1", "1990-2024"],
+            ["BORGOU", "Toucountouna", "1232-1549", "1414-1513", "680-937", "2270-2361", "27.8-30.2", "1990-2024"],
+            // COLLINES
+            ["COLLINES", "Dassa-Zoumé", "1258-1600", "1519-1357", "688-843", "2238-2625", "28.3-30.4", "1990-2024"],
+            ["COLLINES", "Glazoué", "935-1428", "1300-1533", "691-759", "2244-2552", "28.5-29.7", "1990-2024"],
+            ["COLLINES", "Ouèssè", "1175-1503", "1433-1608", "659-907", "2213-2472", "27.5-30.0", "1990-2024"],
+            ["COLLINES", "Savalou", "1178-1548", "1527-1404", "849-857", "2227-2588", "28.9-29.7", "1990-2024"],
+            ["COLLINES", "Savé", "983-1460", "1446-1351", "666-836", "2281-2522", "27.9-29.8", "1990-2024"],
+            ["COLLINES", "Banikoara", "1067-1354", "1436-1506", "830-800", "2300-2564", "27.1-29.4", "1990-2024"],
+            ["COLLINES", "Bantè", "1126-1552", "1492-1535", "731-925", "2117-2531", "27.5-28.9", "1990-2024"],
+            // COUFFO
+            ["COUFFO", "Aplahoué", "1070-1353", "1351-1571", "701-797", "2597-2613", "27.6-28.7", "1990-2024"],
+            ["COUFFO", "Djakotomey", "1150-1564", "1200-1362", "754-936", "2518-2504", "28.4-30.2", "1990-2024"],
+            ["COUFFO", "Dogbo", "1184-1360", "1413-1417", "849-877", "2448-2652", "27.6-29.8", "1990-2024"],
+            ["COUFFO", "Klouékanmè", "1116-1455", "1291-1405", "778-923", "2421-2566", "27.9-28.5", "1990-2024"],
+            ["COUFFO", "Lalo", "1074-1461", "1373-1550", "697-881", "2428-2481", "28.8-28.1", "1990-2024"],
+            ["COUFFO", "Toviklin", "1194-1309", "1255-1408", "768-788", "2415-2543", "27.2-28.0", "1990-2024"],
+            ["COUFFO", "Lohonta", "1199-1511", "1510-1613", "874-939", "2192-2656", "26.3-28.2", "1990-2024"],
+            // DONGA
+            ["DONGA", "Copargo", "1073-1600", "1548-1373", "799-928", "2220-2631", "26.0-30.9", "1990-2024"],
+            ["DONGA", "Djougou", "935-1435", "1271-1352", "866-908", "2512-2699", "27.8-28.6", "1990-2024"],
+            ["DONGA", "Ouaké", "1032-1580", "1308-1543", "878-867", "2158-2376", "26.8-28.9", "1990-2024"],
+            ["DONGA", "Bassila", "1149-1536", "1472-1528", "864-905", "2596-2351", "27.6-28.9", "1990-2024"],
+            ["DONGA", "Ouèssè", "1158-1443", "1441-1427", "872-822", "2272-2366", "28.1-28.3", "1990-2024"],
+            ["DONGA", "Cové", "900-1534", "1495-1445", "825-790", "2188-2305", "28.1-28.6", "1990-2024"],
+            // LITTORAL
+            ["LITTORAL", "Cotonou", "1131-1350", "1230-1641", "844-823", "2589-2458", "26.4-28.5", "1990-2024"],
+            ["LITTORAL", "Porto-Novo", "1124-1567", "1487-1537", "892-810", "2232-2352", "28.1-30.9", "1990-2024"],
+            ["LITTORAL", "Adjara", "1174-1352", "1259-1452", "655-807", "2404-2650", "28.1-30.8", "1990-2024"],
+            // MONO
+            ["MONO", "Bopa", "970-1529", "1436-1379", "824-909", "2267-2324", "26.2-29.6", "1990-2024"],
+            ["MONO", "Comé", "1262-1404", "1501-1359", "788-897", "2282-2477", "27.4-29.0", "1990-2024"],
+            ["MONO", "Grand-Popo", "945-1405", "1471-1472", "745-764", "2471-2541", "26.9-28.0", "1990-2024"],
+            ["MONO", "Houéyogbé", "903-1503", "1216-1436", "800-947", "2248-2658", "26.5-28.1", "1990-2024"],
+            ["MONO", "Lokossa", "937-1326", "1421-1613", "656-803", "2553-2588", "28.1-28.6", "1990-2024"],
+            // OUEME
+            ["OUEME", "Adjohoun", "957-1393", "1266-1579", "874-899", "2148-2460", "27.4-30.8", "1990-2024"],
+            ["OUEME", "Akpro-Missérété", "1197-1353", "1330-1608", "819-814", "2483-2525", "27.8-29.7", "1990-2024"],
+            ["OUEME", "Avrankou", "932-1498", "1477-1523", "746-774", "2174-2313", "27.0-30.5", "1990-2024"],
+            ["OUEME", "Bonou", "1073-1565", "1534-1442", "771-794", "2245-2667", "27.8-30.6", "1990-2024"],
+            ["OUEME", "Dangbo", "971-1543", "1377-1441", "825-863", "2582-2669", "26.9-29.5", "1990-2024"],
+            ["OUEME", "Porto-Novo", "1143-1541", "1311-1439", "877-861", "2547-2580", "26.3-30.8", "1990-2024"],
+            ["OUEME", "Sakété", "915-1530", "1215-1380", "780-758", "2360-2522", "27.6-30.7", "1990-2024"],
+            // PLATEAU
+            ["PLATEAU", "Adja-Ouèrè", "1123-1520", "1202-1430", "698-759", "2331-2478", "28.4-30.3", "1990-2024"],
+            ["PLATEAU", "Ifangni", "1017-1494", "1470-1360", "872-817", "2208-2568", "28.7-28.9", "1990-2024"],
+            ["PLATEAU", "Kétou", "1115-1534", "1350-1541", "805-901", "2148-2573", "27.9-30.5", "1990-2024"],
+            ["PLATEAU", "Pobè", "1025-1420", "1362-1510", "798-878", "2250-2500", "28.1-29.4", "1990-2024"],
+            ["PLATEAU", "Sakété", "1098-1501", "1330-1520", "820-900", "2194-2521", "28.3-30.1", "1990-2024"],
+            // ZOU
+            ["ZOU", "Abomey", "1150-1450", "1400-1550", "780-890", "2300-2600", "27.2-28.9", "1990-2024"],
+            ["ZOU", "Agbangnizoun", "1200-1420", "1450-1530", "810-910", "2350-2550", "27.5-28.8", "1990-2024"],
+            ["ZOU", "Bohicon", "1180-1480", "1420-1540", "800-900", "2320-2560", "27.3-28.7", "1990-2024"],
+            ["ZOU", "Covè", "1160-1440", "1410-1520", "790-890", "2310-2540", "27.0-28.5", "1990-2024"],
+            ["ZOU", "Ouinhi", "1190-1470", "1440-1530", "805-905", "2340-2570", "27.6-28.9", "1990-2024"],
+            ["ZOU", "Za-Kpota", "1150-1450", "1400-1520", "780-880", "2300-2550", "27.1-28.5", "1990-2024"],
+            ["ZOU", "Zogbodomey", "1180-1480", "1430-1540", "800-900", "2320-2560", "27.4-28.8", "1990-2024"],
+            ["ZOU", "Zjohoun", "1165-1465", "1415-1535", "790-890", "2310-2545", "27.2-28.6", "1990-2024"]
+        ];
+
+        // Variables pour stocker les sélections
+        let dept_selected = "Tout";
+        let commune_selected = "Tout";
+        
+        // Initialisation de la page
+        $(document).ready(function() {
+            // Remplir les select avec les options
+            fillSelects();
+            
+            // Initialiser la table DataTable
+            initTable();
+            
+            // Gérer le formulaire de filtrage
+            $('#filterForm').on('submit', function(e) {
+                e.preventDefault();
+                dept_selected = $('#departement').val();
+                commune_selected = $('#commune').val();
+                filterTable();
+            });
+            
+            // Mettre à jour les communes quand le département change
+            $('#departement').on('change', function() {
+                updateCommuneSelect();
+            });
+            
+            // Initialiser les graphiques
+            updateAllCharts();
+            
+            // Remplir le select des communes pour la pluviométrie journalière
+            fillRainfallCommuneSelect();
+        });
+        
+        // Remplir les select avec les options
+        function fillSelects() {
+            // Récupérer les départements uniques
+            const departments = [...new Set(communes_data.map(r => r[0]))].sort();
+            
+            // Remplir le select des départements
+            const deptSelect = $('#departement');
+            deptSelect.empty();
+            deptSelect.append('<option value="Tout">Tout</option>');
+            departments.forEach(d => {
+                deptSelect.append(`<option value="${d}">${d}</option>`);
+            });
+            
+            // Remplir le select des communes
+            updateCommuneSelect();
+        }
+        
+        // Mettre à jour le select des communes en fonction du département sélectionné
+        function updateCommuneSelect() {
+            const selectedDept = $('#departement').val();
+            let communes;
+            
+            if (selectedDept === "Tout") {
+                communes = [...new Set(communes_data.map(r => r[1]))].sort();
+            } else {
+                communes = [...new Set(communes_data.filter(r => r[0] === selectedDept).map(r => r[1]))].sort();
+            }
+            
+            const communeSelect = $('#commune');
+            communeSelect.empty();
+            communeSelect.append('<option value="Tout">Tout</option>');
+            communes.forEach(c => {
+                const selected = (commune_selected === c) ? 'selected' : '';
+                communeSelect.append(`<option value="${c}" ${selected}>${c}</option>`);
+            });
+        }
+        
+        // Initialiser la table DataTable
+        function initTable() {
+            window.table = $('#climatTable').DataTable({
+                data: communes_data,
+                columns: [
+                    { title: "Département" },
+                    { title: "Commune" },
+                    { title: "Pluviométrie (mm/an)" },
+                    { title: "Evaporation (mm/an)" },
+                    { title: "Transpiration (mm/an)" },
+                    { title: "Ensoleillement (h/an)" },
+                    { title: "Température Moyenne (°C)" },
+                    { title: "Période" }
+                ],
+                order: [[2, 'desc']],
+                language: {
+                    url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/fr-FR.json'
+                }
+            });
+        }
+        
+        // Filtrer la table en fonction des sélections
+        function filterTable() {
+            window.table.search('').columns().search('').draw();
+            
+            if (dept_selected !== "Tout") {
+                window.table.column(0).search(dept_selected).draw();
+            }
+            
+            if (commune_selected !== "Tout") {
+                window.table.column(1).search(commune_selected).draw();
+            }
+            
+            updateAllCharts();
+        }
+        
+        // Mettre à jour toutes les visualisations
+        function updateAllCharts() {
+            updateCards();
+            updateGlobalChart();
+            updateDeptChart();
+            updateExtremesChart();
+        }
+        
+        // Mettre à jour les cartes de couleur
+        function updateCards() {
+            const data = window.table.rows({search: 'applied'}).data().toArray();
+            const container = $('#cards');
+            container.empty();
+            
+            const cardsData = data.map(r => {
+                const pluieAvg = (parseInt(r[2].split('-')[0]) + parseInt(r[2].split('-')[1])) / 2;
+                const tooltip = `Dépt: ${r[0]}\nPluie: ${r[2]} mm\nTemp: ${r[6]} °C\nEvap: ${r[3]} mm\nTransp: ${r[4]} mm\nEnsoleil: ${r[5]} h`;
+                return {label: r[1], title: tooltip, value: pluieAvg};
+            });
+            
+            cardsData.sort((a, b) => b.value - a.value);
+            
+            const minVal = Math.min(...cardsData.map(c => c.value));
+            const maxVal = Math.max(...cardsData.map(c => c.value));
+            
+            cardsData.forEach(c => {
+                const hue = 120 - ((c.value - minVal) / (maxVal - minVal)) * 120;
+                const color = `hsl(${hue},70%,50%)`;
+                const card = $('<div class="card"></div>').css('background', color).attr('title', c.title).text(c.label);
+                container.append(card);
+            });
+            
+            const legend = $('<div style="width:95%;margin:10px auto; text-align:center;"></div>');
+            const gradient = $('<div style="height:20px; border-radius:5px; background: linear-gradient(to right, hsl(120,70%,50%), hsl(0,70%,50%)); margin-bottom:5px;"></div>');
+            const labels = $(`<div style="display:flex; justify-content:space-between; font-size:12px;"><span>${minVal}</span><span>${maxVal}</span></div>`);
+            legend.append(gradient).append(labels);
+            container.prepend(legend);
+        }
+        
+        // Mettre à jour le graphique global
+        function updateGlobalChart() {
+            const data = window.table.rows({search: 'applied'}).data().toArray();
+            const labels = data.map(r => r[1]);
+            const pluie = data.map(r => (parseInt(r[2].split('-')[0]) + parseInt(r[2].split('-')[1])) / 2);
+            const temp = data.map(r => (parseFloat(r[6].split('-')[0]) + parseFloat(r[6].split('-')[1])) / 2);
+            
+            if (window.globalChart) window.globalChart.destroy();
+            
+            const ctx = document.getElementById('globalChart').getContext('2d');
+            const gradientPluie = ctx.createLinearGradient(0, 0, 0, 400);
+            gradientPluie.addColorStop(0, 'rgba(0,123,255,0.8)');
+            gradientPluie.addColorStop(1, 'rgba(0,123,255,0.3)');
+            
+            const gradientTemp = ctx.createLinearGradient(0, 0, 0, 400);
+            gradientTemp.addColorStop(0, 'rgba(255,99,132,0.8)');
+            gradientTemp.addColorStop(1, 'rgba(255,99,132,0.3)');
+            
+            window.globalChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Pluviométrie',
+                            data: pluie,
+                            backgroundColor: gradientPluie
+                        },
+                        {
+                            label: 'Température',
+                            data: temp,
+                            backgroundColor: gradientTemp
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    animation: {
+                        duration: 1000,
+                        easing: 'easeOutQuart'
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const r = data[context.dataIndex];
+                                    return `Pluie: ${r[2]} mm | Temp: ${r[6]} °C | Evapo: ${r[3]} mm | Transp: ${r[4]} mm | Ensoleil: ${r[5]} h`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Mettre à jour le graphique par département
+        function updateDeptChart() {
+            const data = window.table.rows({search: 'applied'}).data().toArray();
+            const deptMap = {};
+            
+            data.forEach(r => {
+                if (!deptMap[r[0]]) {
+                    deptMap[r[0]] = {pluie: [], temp: [], ensoleil: []};
+                }
+                
+                deptMap[r[0]].pluie.push((parseInt(r[2].split('-')[0]) + parseInt(r[2].split('-')[1])) / 2);
+                deptMap[r[0]].temp.push((parseFloat(r[6].split('-')[0]) + parseFloat(r[6].split('-')[1])) / 2);
+                deptMap[r[0]].ensoleil.push(parseInt(r[5]));
+            });
+            
+            const labels = Object.keys(deptMap);
+            const pluieAvg = labels.map(d => deptMap[d].pluie.reduce((a, b) => a + b, 0) / deptMap[d].pluie.length);
+            const tempAvg = labels.map(d => deptMap[d].temp.reduce((a, b) => a + b, 0) / deptMap[d].temp.length);
+            const ensoleilAvg = labels.map(d => deptMap[d].ensoleil.reduce((a, b) => a + b, 0) / deptMap[d].ensoleil.length);
+            
+            if (window.deptChart) window.deptChart.destroy();
+            
+            const ctx = document.getElementById('deptChart').getContext('2d');
+            window.deptChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Pluie Moyenne',
+                            data: pluieAvg,
+                            borderColor: 'rgba(0,123,255,1)',
+                            backgroundColor: 'rgba(0,123,255,0.3)',
+                            fill: true
+                        },
+                        {
+                            label: 'Temp Moyenne',
+                            data: tempAvg,
+                            borderColor: 'rgba(255,99,132,1)',
+                            backgroundColor: 'rgba(255,99,132,0.3)',
+                            fill: true
+                        },
+                        {
+                            label: 'Ensoleillement Moy',
+                            data: ensoleilAvg,
+                            borderColor: 'rgba(255,206,86,1)',
+                            backgroundColor: 'rgba(255,206,86,0.3)',
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    animation: {
+                        duration: 1000,
+                        easing: 'easeOutQuart'
+                    },
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Mettre à jour le graphique des extrêmes
+        function updateExtremesChart() {
+            const data = window.table.rows({search: 'applied'}).data().toArray();
+            const deptMap = {};
+            
+            data.forEach(r => {
+                if (!deptMap[r[0]]) {
+                    deptMap[r[0]] = {pluie: [], temp: []};
+                }
+                
+                deptMap[r[0]].pluie.push((parseInt(r[2].split('-')[0]) + parseInt(r[2].split('-')[1])) / 2);
+                deptMap[r[0]].temp.push((parseFloat(r[6].split('-')[0]) + parseFloat(r[6].split('-')[1])) / 2);
+            });
+            
+            const labels = Object.keys(deptMap);
+            const pluieMin = labels.map(d => Math.min(...deptMap[d].pluie));
+            const pluieMax = labels.map(d => Math.max(...deptMap[d].pluie));
+            const tempMin = labels.map(d => Math.min(...deptMap[d].temp));
+            const tempMax = labels.map(d => Math.max(...deptMap[d].temp));
+            
+            if (window.extremesChart) window.extremesChart.destroy();
+            
+            const ctx = document.getElementById('extremesChart').getContext('2d');
+            window.extremesChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Pluie Min',
+                            data: pluieMin,
+                            backgroundColor: 'rgba(0,123,255,0.4)'
+                        },
+                        {
+                            label: 'Pluie Max',
+                            data: pluieMax,
+                            backgroundColor: 'rgba(0,123,255,0.8)'
+                        },
+                        {
+                            label: 'Temp Min',
+                            data: tempMin,
+                            backgroundColor: 'rgba(255,99,132,0.4)'
+                        },
+                        {
+                            label: 'Temp Max',
+                            data: tempMax,
+                            backgroundColor: 'rgba(255,99,132,0.8)'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    animation: {
+                        duration: 1000,
+                        easing: 'easeOutQuart'
+                    },
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Remplir le select des communes pour la pluviométrie journalière
+        function fillRainfallCommuneSelect() {
+            const communes = [...new Set(communes_data.map(r => r[1]))].sort();
+            const select = $('#commune-rainfall');
+            
+            communes.forEach(c => {
+                select.append(`<option value="${c}">${c}</option>`);
+            });
+        }
+        
+        // Générer des données de pluviométrie journalière aléatoires
+        function generateDailyRainfall(year, month) {
+            const days = new Date(year, month, 0).getDate();
+            const data = [];
+            
+            for (let d = 1; d <= days; d++) {
+                // Pluie aléatoire entre 0 et 20 mm par jour
+                data.push({
+                    date: `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+                    rain: (Math.random() * 20).toFixed(1)
+                });
+            }
+            
+            return data;
+        }
+        
+        // Charger et afficher les données de pluviométrie journalière
+        function loadRainfall() {
+            const commune = $('#commune-rainfall').val();
+            const monthValue = $('#month').val();
+            const [year, month] = monthValue.split('-').map(Number);
+            const data = generateDailyRainfall(year, month);
+            
+            const tbody = $('#rainfall-table tbody');
+            tbody.empty();
+            
+            data.forEach(d => {
+                tbody.append(`<tr><td>${d.date}</td><td>${d.rain}</td></tr>`);
+            });
+        }
+    </script>
+</body>
+</html>
